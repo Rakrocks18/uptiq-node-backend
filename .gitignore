@@ -1,0 +1,11 @@
+.yarn
+node_modules
+
+/src/generated/prisma
+
+/src/generated/prisma
+
+/src/generated/prisma
+
+/src/generated/prisma
+.env
