@@ -74,7 +74,7 @@ async function queryDocument(req: Request, res: Response) {
 
     // Query the vector store
     const pythonResponse = await axios.post<PythonQueryResponse>(
-      `http://vector_store:8000/retrieve`,
+      `http://insurance_vector_store:8000/retrieve`,
       {
         user_id: userId,
         query: query,
@@ -86,7 +86,7 @@ async function queryDocument(req: Request, res: Response) {
         headers: {
           "Content-Type": "application/json",
         },
-      }
+      },
     );
 
     if (!pythonResponse.data.success) {
@@ -125,7 +125,7 @@ async function queryDocument(req: Request, res: Response) {
 
     // Log the query for analytics
     console.log(
-      `Query processed: user=${userId}, query="${query}", results=${results.length}, source=${source}`
+      `Query processed: user=${userId}, query="${query}", results=${results.length}, source=${source}`,
     );
 
     return res.status(200).json({
@@ -223,17 +223,21 @@ async function getUserDocuments(req: Request, res: Response) {
     });
 
     interface Metadata {
-  session_id: string;
-  cache_key: string;
-}
+      session_id: string;
+      cache_key: string;
+    }
 
-const documentsWithMetadata = documents.map((doc) => ({
+    const documentsWithMetadata = documents.map((doc) => ({
       id: doc.docId,
       name: doc.name,
       created_at: doc.created_at,
       chunks_count: doc._count.document_fragments,
-      session_id: (doc.document_fragments[0]?.metadata as unknown as Metadata)?.session_id || null,
-      cache_key: (doc.document_fragments[0]?.metadata as unknown as Metadata)?.cache_key || null,
+      session_id:
+        (doc.document_fragments[0]?.metadata as unknown as Metadata)
+          ?.session_id || null,
+      cache_key:
+        (doc.document_fragments[0]?.metadata as unknown as Metadata)
+          ?.cache_key || null,
     }));
 
     return res.status(200).json({

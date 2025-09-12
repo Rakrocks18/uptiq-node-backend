@@ -40,7 +40,8 @@ async function uploadDocument(req: Request, res: Response) {
         contentType: doc_file.mimetype,
       });
     } else if (doc_url) {
-      originalFilename = new URL(doc_url).pathname.split("/").pop() || "unknown_document";
+      originalFilename =
+        new URL(doc_url).pathname.split("/").pop() || "unknown_document";
       form.append("doc_url", doc_url);
     } else {
       return res.status(400).json({
@@ -50,14 +51,14 @@ async function uploadDocument(req: Request, res: Response) {
     }
 
     const pythonResponse = await axios.post<PythonResponse>(
-      "http://vector_store:8000/upload",
+      "http://insurance_vector_store:8000/upload",
       form,
       {
         headers: {
           ...form.getHeaders(),
         },
         timeout: 300000, // 5 minutes timeout
-      }
+      },
     );
 
     if (!pythonResponse.data.success) {
@@ -100,7 +101,7 @@ async function uploadDocument(req: Request, res: Response) {
               total_chunks: pythonResponse.data.chunks_count,
             },
           },
-        })
+        }),
       );
     }
 
