@@ -15,6 +15,14 @@ interface PythonResponse {
   summary: string;
 }
 
+/**
+ * Uploads a document to the vector store
+ * Communicates with the Python FastAPI container to upload the document
+ *
+ * @param req (user_email, doc_url/doc_file)
+ * @param res Express response object
+ * @returns (success, error)
+ */
 async function uploadDocument(req: Request, res: Response) {
   const { user_email, doc_url } = req.body;
   const doc_file = req.file;
@@ -73,7 +81,7 @@ async function uploadDocument(req: Request, res: Response) {
       data: {
         name: originalFilename,
         path: doc_url || "",
-        full_content: `Document processed into ${pythonResponse.data.chunks_count} chunks`,
+        full_content: pythonResponse.data.full_content,
         userId: userId,
       },
       include: {

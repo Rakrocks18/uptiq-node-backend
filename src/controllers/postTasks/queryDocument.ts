@@ -22,6 +22,14 @@ const QueryRequest = z.object({
   top_k: z.number().min(1).max(20).default(5),
 });
 
+/**
+ * Queries the vector store for relevant document chunks based on user query
+ * Communicates with the Python FastAPI container to retrieve vectorized content
+ *
+ * @param req (user_email, query, document_id, session_id, top_k)
+ * @param res Express response object
+ * @returns (query, results, metadata)
+ */
 async function queryDocument(req: Request, res: Response) {
   try {
     // Validate input

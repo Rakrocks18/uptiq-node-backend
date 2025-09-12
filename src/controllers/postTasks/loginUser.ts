@@ -7,6 +7,13 @@ import {
   validateUserLogin,
 } from "../postController.utils.js";
 
+/**
+ * Function to handle user login
+ * @param req(email, password) - Express request object
+ * @param res - Express response object
+ * @returns res(email, first name, access token, refresh token) - Express response object
+ * @description Handles user login by validating credentials, generating tokens, and returning user data.
+ */
 async function loginUser(req: Request, res: Response) {
   const user_auth = UserAuth.parse(req.body);
   const isValid = await validateUserLogin(user_auth.email, user_auth.password);

@@ -12,6 +12,13 @@ import {
   createToken,
 } from "../postController.utils.js";
 
+/**
+ * Function to handle user registration
+ * @param req(firstname, middlename, lastname, email, password) - Express request object
+ * @param res - Express response object
+ * @returns res(user data, access token, refresh token) - Express response object
+ * @description Handles user registration by validating credentials, generating tokens, and returning user data.
+ */
 async function registerUser(req: Request, res: Response) {
   try {
     const { firstName, middleName, lastName, email, password } = req.body;
