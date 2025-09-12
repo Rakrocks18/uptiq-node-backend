@@ -32,3 +32,5 @@ async function loginUser(req: Request, res: Response) {
     },
   });
 }
+
+export { loginUser };

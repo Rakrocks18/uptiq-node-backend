@@ -1,83 +1,77 @@
-// Takes the document from the user and forwards it to the python docker container which runs fastAPI on the same dockerNetwork
-// It takes the document url and sends it as an api call to fastAPI server
-
 import axios from "axios";
 import type { Request, Response } from "express";
 import { DocUrl, UserEmail } from "../../types/zod_schemas.js";
 import { getUserID } from "../postController.utils.js";
 import prisma from "../../utils/prisma_client.js";
 import { URL } from "url";
+import FormData from "form-data";
 
 interface PythonResponse {
   success: boolean;
-  message: string;
+  full_content: string;
   session_id: string;
   chunks_count: number;
   cache_key: string;
+  summary: string;
 }
 
 async function uploadDocument(req: Request, res: Response) {
-  let doc_url: string = req.body.doc_url;
-  let user_email: string = req.body.user_email;
-  let userId: string | undefined = "";
+  const { user_email, doc_url } = req.body;
+  const doc_file = req.file;
 
   try {
-    doc_url = DocUrl.parse(doc_url);
-    user_email = UserEmail.parse(user_email);
-    userId = await getUserID(user_email);
-
+    const userId = await getUserID(user_email);
     if (!userId) {
       return res.status(404).json({
         success: false,
         error: "User not found",
       });
     }
-  } catch (error) {
-    console.error("Validation error:", error);
-    return res.status(400).json({
-      success: false,
-      error: "Invalid input data",
-    });
-  }
 
-  try {
-    // Send document to Python container for processing
-    console.log(
-      `Sending document ${doc_url} to vector store for user ${userId}`,
-    );
+    const form = new FormData();
+    form.append("user_id", userId);
+
+    let originalFilename: string;
+
+    if (doc_file) {
+      originalFilename = doc_file.originalname;
+      form.append("doc_file", doc_file.buffer, {
+        filename: doc_file.originalname,
+        contentType: doc_file.mimetype,
+      });
+    } else if (doc_url) {
+      originalFilename = new URL(doc_url).pathname.split("/").pop() || "unknown_document";
+      form.append("doc_url", doc_url);
+    } else {
+      return res.status(400).json({
+        success: false,
+        error: "Either doc_file or doc_url must be provided",
+      });
+    }
 
     const pythonResponse = await axios.post<PythonResponse>(
       "http://vector_store:8000/upload",
+      form,
       {
-        doc_url: doc_url,
-        userId: userId,
-      },
-      {
-        timeout: 300000, // 5 minutes timeout for document processing
         headers: {
-          "Content-Type": "application/json",
+          ...form.getHeaders(),
         },
-      },
+        timeout: 300000, // 5 minutes timeout
+      }
     );
 
     if (!pythonResponse.data.success) {
       return res.status(500).json({
         success: false,
         error: "Document processing failed",
-        details: pythonResponse.data.message,
+        details: pythonResponse.data.full_content,
       });
     }
 
-    // Extract filename from URL for database storage
-    const urlObj = new URL(doc_url);
-    const originalFilename =
-      urlObj.pathname.split("/").pop() || "unknown_document";
-
-    // Store document metadata in PostgreSQL
     const document = await prisma.documents.create({
       data: {
         name: originalFilename,
-        path: doc_url, // Store original URL as path
+        path: doc_url || "",
         full_content: `Document processed into ${pythonResponse.data.chunks_count} chunks`,
         userId: userId,
       },
@@ -91,7 +85,6 @@ async function uploadDocument(req: Request, res: Response) {
       },
     });
 
-    // Create document fragments entries
     const fragmentPromises = [];
     for (let i = 0; i < pythonResponse.data.chunks_count; i++) {
       fragmentPromises.push(
@@ -107,19 +100,16 @@ async function uploadDocument(req: Request, res: Response) {
               total_chunks: pythonResponse.data.chunks_count,
             },
           },
-        }),
+        })
       );
     }
 
     await Promise.all(fragmentPromises);
 
-    console.log(
-      `Successfully processed document ${document.docId} with ${pythonResponse.data.chunks_count} fragments`,
-    );
-
     return res.status(200).json({
       success: true,
-      message: "Document uploaded and processed successfully",
+      full_content: pythonResponse.data.full_content,
+      summary: pythonResponse.data.summary,
       document: {
         id: document.docId,
         name: document.name,

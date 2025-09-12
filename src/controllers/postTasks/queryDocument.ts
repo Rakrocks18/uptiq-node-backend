@@ -15,10 +15,10 @@ interface PythonQueryResponse {
 
 // Zod schemas for validation
 const QueryRequest = z.object({
-  user_email: z.string().email(),
+  user_email: z.email(),
   query: z.string().min(1).max(500),
-  document_id: z.uuidv4().optional(),
-  session_id: z.string().optional(),
+  document_id: z.string().optional(),
+  session_id: z.string(),
   top_k: z.number().min(1).max(20).default(5),
 });
 
@@ -73,23 +73,20 @@ async function queryDocument(req: Request, res: Response) {
     console.log(`Querying documents for user ${userId} with query: "${query}"`);
 
     // Query the vector store
-    const queryParams = new URLSearchParams({
-      user_id: userId,
-      query: query,
-    });
-
-    if (session_id) {
-      queryParams.append("session_id", session_id);
-    }
-
-    const pythonResponse = await axios.get<PythonQueryResponse>(
-      `http://vector_store:8000/retrieve?${queryParams.toString()}`,
+    const pythonResponse = await axios.post<PythonQueryResponse>(
+      `http://vector_store:8000/retrieve`,
+      {
+        user_id: userId,
+        query: query,
+        session_id: session_id,
+        top_k: top_k,
+      },
       {
         timeout: 30000, // 30 seconds timeout
         headers: {
           "Content-Type": "application/json",
         },
-      },
+      }
     );
 
     if (!pythonResponse.data.success) {
@@ -128,7 +125,7 @@ async function queryDocument(req: Request, res: Response) {
 
     // Log the query for analytics
     console.log(
-      `Query processed: user=${userId}, query="${query}", results=${results.length}, source=${source}`,
+      `Query processed: user=${userId}, query="${query}", results=${results.length}, source=${source}`
     );
 
     return res.status(200).json({
@@ -225,13 +222,18 @@ async function getUserDocuments(req: Request, res: Response) {
       },
     });
 
-    const documentsWithMetadata = documents.map((doc) => ({
+    interface Metadata {
+  session_id: string;
+  cache_key: string;
+}
+
+const documentsWithMetadata = documents.map((doc) => ({
       id: doc.docId,
       name: doc.name,
       created_at: doc.created_at,
       chunks_count: doc._count.document_fragments,
-      session_id: doc.document_fragments[0]?.metadata?.session_id || null,
-      cache_key: doc.document_fragments[0]?.metadata?.cache_key || null,
+      session_id: (doc.document_fragments[0]?.metadata as unknown as Metadata)?.session_id || null,
+      cache_key: (doc.document_fragments[0]?.metadata as unknown as Metadata)?.cache_key || null,
     }));
 
     return res.status(200).json({
